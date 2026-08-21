@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { getSessionUserId } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
 export default async function Home() {
-  const session = await getSession();
+  const session = await getSessionUserId();
   if (session) redirect("/notes/new");
 
   return (
