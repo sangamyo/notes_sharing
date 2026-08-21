@@ -1,0 +1,3 @@
+import { z } from "zod"; import { verifyUser } from "@/lib/users"; import { createSession, setSessionCookie } from "@/lib/auth"; import { error } from "@/lib/http";
+const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
+export async function POST(request: Request) { const parsed = schema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return error("Invalid login details.", "VALIDATION_ERROR", 422); const user = await verifyUser(parsed.data.email, parsed.data.password); if (!user) return error("Invalid email or password.", "INVALID_CREDENTIALS", 401); setSessionCookie(await createSession(user.id)); return Response.json({ user: { id: user.id, email: user.email } }); }

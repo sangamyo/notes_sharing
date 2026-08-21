@@ -1,0 +1,3 @@
+"use client";
+import { useState } from "react"; import { useRouter } from "next/navigation"; import { Button } from "@/components/ui/button";
+export function RevokeButton({ noteId, revoked }: { noteId: string; revoked: boolean }) { const [pending, setPending] = useState(false); const router = useRouter(); if (revoked) return <p className="text-sm text-[var(--state-error)]">This link has been revoked.</p>; async function revoke() { setPending(true); const response = await fetch(`/api/notes/${noteId}/revoke`, { method: "PATCH" }); setPending(false); if (response.ok) router.refresh(); } return <Button variant="destructive" disabled={pending} onClick={revoke}>{pending ? "Revoking..." : "Revoke link"}</Button>; }

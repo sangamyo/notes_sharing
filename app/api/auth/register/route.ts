@@ -1,0 +1,3 @@
+import { z } from "zod"; import { registerUser } from "@/lib/users"; import { createSession, setSessionCookie } from "@/lib/auth"; import { error } from "@/lib/http";
+const schema = z.object({ email: z.string().email(), password: z.string().min(8) });
+export async function POST(request: Request) { const parsed = schema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return error("Invalid registration details.", "VALIDATION_ERROR", 422); const user = await registerUser(parsed.data.email, parsed.data.password); if (!user) return error("An account with this email already exists.", "EMAIL_TAKEN", 400); setSessionCookie(await createSession(user.id)); return Response.json({ user: { id: user.id, email: user.email } }, { status: 201 }); }

@@ -1,0 +1,14 @@
+import bcrypt from "bcryptjs";
+import { AccessType, ShareType } from "@prisma/client";
+import { prisma } from "@/lib/db";
+
+export type ShareResult = { ok: true; note: { title: string; content: string }; accessType: AccessType } | { ok: false; status: 404 | 410 | 401; code: string; error: string };
+const gone = (code: string, error: string): ShareResult => ({ ok: false, status: 410, code, error });
+
+async function find(token: string) { return prisma.shareLink.findUnique({ where: { token }, include: { note: { select: { title: true, content: true } } } }); }
+function state(link: Awaited<ReturnType<typeof find>>): ShareResult | null { if (!link) return { ok: false, status: 404, code: "LINK_NOT_FOUND", error: "Link not found." }; if (link.revokedAt) return gone("LINK_REVOKED", "This link has been revoked by the owner."); if (link.expiresAt <= new Date()) return gone("LINK_EXPIRED", "This link has expired."); if (link.shareType === ShareType.ONE_TIME && link.usedAt) return gone("LINK_USED", "This link has already been used."); return null; }
+async function consume(token: string, oneTime: boolean) { return prisma.shareLink.updateMany({ where: { token, revokedAt: null, expiresAt: { gt: new Date() }, ...(oneTime ? { shareType: ShareType.ONE_TIME, usedAt: null } : { shareType: ShareType.TIME_BASED }) }, data: oneTime ? { usedAt: new Date(), viewCount: { increment: 1 } } : { viewCount: { increment: 1 } } }); }
+
+export async function inspectShareLink(token: string): Promise<ShareResult> { const link = await find(token); const failure = state(link); if (failure) return failure; const value = link!; return { ok: true, note: value.note, accessType: value.accessType }; }
+export async function resolvePublicShareLink(token: string): Promise<ShareResult> { const link = await find(token); const failure = state(link); if (failure) return failure; const value = link!; if (value.accessType === AccessType.PASSWORD) return { ok: true, note: value.note, accessType: AccessType.PASSWORD }; const update = await consume(token, value.shareType === ShareType.ONE_TIME); if (update.count !== 1) return gone("LINK_UNAVAILABLE", "This link is no longer available."); return { ok: true, note: value.note, accessType: value.accessType }; }
+export async function unlockShareLink(token: string, key: string): Promise<ShareResult> { const link = await find(token); const failure = state(link); if (failure) return failure; const value = link!; if (value.accessType !== AccessType.PASSWORD || !value.keyHash || !(await bcrypt.compare(key, value.keyHash))) return { ok: false, status: 401, code: "INVALID_ACCESS_KEY", error: "Incorrect access key." }; const update = await consume(token, value.shareType === ShareType.ONE_TIME); if (update.count !== 1) return gone("LINK_UNAVAILABLE", "This link is no longer available."); return { ok: true, note: value.note, accessType: value.accessType }; }

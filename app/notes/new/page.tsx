@@ -1,0 +1,2 @@
+import { AppNav } from "@/components/app-nav"; import { NoteCreateForm } from "@/components/note-create-form"; import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+export default function NewNotePage() { return <><AppNav /><main className="mx-auto max-w-2xl p-6"><Card><CardHeader><CardTitle>Create a secure note</CardTitle></CardHeader><CardContent><NoteCreateForm /></CardContent></Card></main></>; }

@@ -1,0 +1,2 @@
+import { AccessType } from "@prisma/client"; import { resolvePublicShareLink } from "@/lib/share-link"; import { error } from "@/lib/http";
+export async function GET(_: Request, { params }: { params: { token: string } }) { const result = await resolvePublicShareLink(params.token); if (!result.ok) return error(result.error, result.code, result.status); if (result.accessType === AccessType.PASSWORD) return Response.json({ accessType: result.accessType }); return Response.json(result); }
